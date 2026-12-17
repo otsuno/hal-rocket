@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ロケット カウントダウン！</title>
+<style>
+  :root{
+    --sky1:#0a1030;
+    --sky2:#161d4d;
+    --ground:#343a48;
+    --panel:rgba(12,18,45,.72);
+    --line:rgba(255,255,255,.15);
+    --text:#fff;
+    --muted:#cbd3f2;
+    --accent:#ffd65a;
+    --ok:#6ee7a8;
+    --warn:#ff9d6c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI","Yu Gothic",sans-serif;background:#080c22;color:var(--text)}
+  body{overflow-x:hidden}
+  button{font:inherit}
+  .app{
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 20% 18%,rgba(255,255,255,.85) 0 1px,transparent 1.8px),
+      radial-gradient(circle at 72% 13%,rgba(255,255,255,.8) 0 1.2px,transparent 2px),
+      radial-gradient(circle at 86% 32%,rgba(255,255,255,.7) 0 1px,transparent 1.8px),
+      radial-gradient(circle at 42% 28%,rgba(255,255,255,.7) 0 1px,transparent 1.8px),
+      linear-gradient(var(--sky1),var(--sky2));
+    background-size:180px 180px,240px 240px,210px 210px,260px 260px,auto;
+    display:flex;
+    flex-direction:column;
+  }
+  .hud{
+    width:min(980px,100%);
+    margin:0 auto;
+    padding:8px 12px 6px;
+    display:grid;
+    grid-template-columns:1fr;
+    gap:10px;
+    align-items:start;
+  }
+  .title{
+    font-size:clamp(20px,5vw,34px);
+    font-weight:900;
+    letter-spacing:.04em;
+    margin:0;
+    text-shadow:0 2px 12px rgba(0,0,0,.45);
+  }
+  .sub{
+    margin:.25rem 0 0;
+    color:var(--muted);
+    font-size:14px;
+    line-height:1.5;
+  }
+  .status{display:none;
+
+    min-width:112px;
+    padding:10px 12px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    text-align:center;
+    backdrop-filter:blur(8px);
+  }
+  .status b{display:block;font-size:12px;color:var(--muted);font-weight:700}
+  .status span{display:block;font-size:15px;font-weight:900;margin-top:3px}
+  .scene-wrap{
+    width:min(980px,100%);
+    margin:0 auto;
+    padding:0 12px;
+    flex:1;
+    display:flex;
+    align-items:stretch;
+  }
+  .scene{
+    position:relative;
+    width:100%;
+    min-height:420px;
+    overflow:hidden;
+    border-radius:24px;
+    border:1px solid rgba(255,255,255,.12);
+    background:
+      linear-gradient(to bottom,transparent 0 68%,rgba(12,18,25,.12) 68%),
+      linear-gradient(to bottom,#172050 0%,#26346f 56%,#423d5f 67%,#202736 68%,#252b35 100%);
+    perspective:900px;
+    isolation:isolate;
+  }
+  .moon{
+    position:absolute;
+    width:84px;height:84px;border-radius:50%;
+    right:8%;top:8%;
+    background:radial-gradient(circle at 35% 30%,#fffbd0,#dfe5bb 58%,#bfc6a0 100%);
+    box-shadow:0 0 35px rgba(255,244,180,.28);
+    opacity:.92;
+  }
+  .mountains{
+    position:absolute;left:-10%;right:-10%;bottom:31%;
+    height:120px;
+    background:
+      linear-gradient(135deg,transparent 0 34%,#202743 34% 50%,transparent 50%) 0 100%/260px 120px repeat-x;
+    opacity:.86;
+  }
+  .ground{
+    position:absolute;
+    left:-10%;right:-10%;bottom:-12%;
+    height:48%;
+    background:
+      linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px) 0 0/100% 46px,
+      linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/70px 100%,
+      linear-gradient(#242b36,#171c25);
+    transform:rotateX(63deg);
+    transform-origin:50% 0;
+  }
+  .pad{
+    position:absolute;
+    left:50%;bottom:17%;
+    width:260px;height:86px;
+    transform:translateX(-50%) rotateX(58deg);
+    border-radius:50%;
+    background:radial-gradient(ellipse at center,#636b74 0 30%,#444b55 31% 55%,#252b34 56% 100%);
+    box-shadow:0 20px 32px rgba(0,0,0,.38);
+  }
+  .tower{
+    position:absolute;
+    left:calc(50% + 92px);bottom:24%;
+    width:18px;height:190px;
+    background:repeating-linear-gradient(to bottom,#c9ceda 0 10px,#697386 10px 20px);
+    border-radius:4px;
+    box-shadow:0 0 0 2px rgba(0,0,0,.25);
+  }
+  .tower:before,.tower:after{
+    content:"";position:absolute;left:-25px;width:68px;height:10px;background:#747f92;border-radius:5px;
+  }
+  .tower:before{top:46px}
+  .tower:after{top:108px}
+  .rocket{
+    position:absolute;
+    left:50%;
+    bottom:23%;
+    width:150px;
+    height:230px;
+    transform:translateX(-50%);
+    transform-origin:50% 100%;
+    filter:drop-shadow(0 16px 14px rgba(0,0,0,.38));
+    z-index:8;
+  }
+
+  /* スペースシャトル風の打ち上げスタック */
+  .tank{
+    position:absolute;
+    left:57px;
+    top:28px;
+    width:42px;
+    height:156px;
+    border-radius:22px 22px 15px 15px;
+    background:linear-gradient(90deg,#b75c25,#df7b33 45%,#a54c1f);
+    border:2px solid rgba(80,35,10,.45);
+    z-index:1;
+  }
+  .tank:before{
+    content:"";
+    position:absolute;
+    left:7px;
+    top:-24px;
+    width:24px;
+    height:38px;
+    background:linear-gradient(90deg,#b75c25,#df7b33 45%,#a54c1f);
+    clip-path:polygon(50% 0,100% 78%,100% 100%,0 100%,0 78%);
+  }
+
+  .booster{
+    position:absolute;
+    top:50px;
+    width:24px;
+    height:136px;
+    border-radius:14px 14px 8px 8px;
+    background:linear-gradient(90deg,#d7dce3,#fff 48%,#c7ccd3);
+    border:2px solid rgba(0,0,0,.15);
+    z-index:0;
+  }
+  .booster.left{left:29px}
+  .booster.right{right:23px}
+  .booster:before{
+    content:"";
+    position:absolute;
+    left:3px;
+    top:-21px;
+    width:14px;
+    height:32px;
+    background:linear-gradient(90deg,#d7dce3,#fff 48%,#c7ccd3);
+    clip-path:polygon(50% 0,100% 76%,100% 100%,0 100%,0 76%);
+  }
+
+  .orbiter{
+    position:absolute;
+    left:63px;
+    top:48px;
+    width:62px;
+    height:132px;
+    z-index:4;
+  }
+  .orbiter-body{
+    position:absolute;
+    left:16px;
+    top:17px;
+    width:32px;
+    height:104px;
+    border-radius:17px 17px 10px 10px;
+    background:linear-gradient(90deg,#d9dde3,#fff 46%,#c7ccd2);
+    border:2px solid rgba(0,0,0,.18);
+  }
+  .shuttle-nose{
+    position:absolute;
+    left:16px;
+    top:0;
+    width:32px;
+    height:36px;
+    background:linear-gradient(90deg,#252b32,#40464d 46%,#1e2328);
+    clip-path:polygon(50% 0,100% 72%,100% 100%,0 100%,0 72%);
+    z-index:5;
+  }
+  .cockpit{
+    position:absolute;
+    left:21px;
+    top:26px;
+    width:22px;
+    height:12px;
+    background:#1b2633;
+    clip-path:polygon(10% 30%,90% 30%,100% 100%,0 100%);
+    z-index:6;
+  }
+  .orbiter-stripe{
+    position:absolute;
+    left:16px;
+    top:53px;
+    width:32px;
+    height:5px;
+    background:#242a31;
+    z-index:6;
+  }
+  .wing{
+    position:absolute;
+    top:69px;
+    width:45px;
+    height:58px;
+    background:linear-gradient(#f6f7f8,#cfd4da);
+    border:1px solid rgba(0,0,0,.14);
+    z-index:3;
+  }
+  .wing.left{
+    left:-14px;
+    clip-path:polygon(100% 0,100% 100%,0 100%,54% 22%);
+  }
+  .wing.right{
+    right:-14px;
+    clip-path:polygon(0 0,0 100%,100% 100%,46% 22%);
+  }
+  .tail{
+    position:absolute;
+    left:25px;
+    top:49px;
+    width:15px;
+    height:36px;
+    background:#e8ebef;
+    clip-path:polygon(50% 0,100% 100%,0 100%);
+    z-index:2;
+  }
+  .shuttle-engine{
+    position:absolute;
+    left:18px;
+    bottom:0;
+    width:28px;
+    height:17px;
+    border-radius:0 0 9px 9px;
+    background:#4d5660;
+    z-index:7;
+  }
+  .shuttle-label{
+    position:absolute;
+    left:21px;
+    top:72px;
+    font-size:7px;
+    font-weight:900;
+    color:#333;
+    letter-spacing:.08em;
+    z-index:7;
+    transform:rotate(90deg);
+    transform-origin:left top;
+  }
+
+  .flame{
+    position:absolute;
+    opacity:0;
+    width:18px;
+    height:52px;
+    bottom:-31px;
+    background:radial-gradient(ellipse at top,#fff 0 13%,#ffd25a 14% 34%,#ff7b3e 35% 65%,transparent 66%);
+    filter:blur(.5px);
+    transform-origin:50% 0;
+    z-index:-1;
+  }
+  .flame.main{left:86px}
+  .flame.boost-left{left:32px}
+  .flame.boost-right{right:27px}
+  .smoke{
+    position:absolute;left:50%;bottom:20%;
+    width:22px;height:22px;border-radius:50%;
+    background:rgba(235,240,245,.86);
+    opacity:0;
+    z-index:5;
+    box-shadow:
+      -28px 12px 0 12px rgba(235,240,245,.72),
+      26px 15px 0 15px rgba(235,240,245,.72),
+      -52px 26px 0 18px rgba(235,240,245,.56),
+      52px 30px 0 20px rgba(235,240,245,.54),
+      0 25px 0 18px rgba(235,240,245,.62);
+  }
+  .count{
+    position:absolute;
+    left:50%;top:9%;
+    transform:translateX(-50%);
+    font-size:clamp(70px,18vw,150px);
+    line-height:1;
+    font-weight:1000;
+    color:var(--accent);
+    text-shadow:0 7px 0 rgba(0,0,0,.18),0 0 26px rgba(255,214,90,.22);
+    z-index:11;
+    pointer-events:none;
+  }
+  .message{
+    position:absolute;
+    left:50%;bottom:5%;
+    transform:translateX(-50%);
+    min-width:min(88%,520px);
+    max-width:88%;
+    padding:10px 14px;
+    border-radius:14px;
+    background:rgba(7,11,28,.74);
+    border:1px solid rgba(255,255,255,.14);
+    text-align:center;
+    font-weight:800;
+    backdrop-filter:blur(7px);
+    z-index:20;
+  }
+  .controls{
+    width:min(980px,100%);
+    margin:0 auto;
+    padding:8px 12px 12px;
+  }
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:9px;
+    backdrop-filter:blur(8px);
+  }
+  .row{
+    display:flex;
+    flex-wrap:nowrap;
+    gap:8px;
+    align-items:center;
+  }
+  .main-btn,.mini-btn,.count-btn{
+    min-height:48px;
+    border:0;
+    border-radius:14px;
+    cursor:pointer;
+    font-weight:900;
+  }
+  .main-btn{
+    flex:2 1 0;
+    min-width:0;
+    padding:0 14px;
+    background:var(--accent);
+    color:#242018;
+    font-size:17px;
+  }
+  .main-btn.listening{background:var(--ok)}
+  .mini-btn{
+    flex:1 1 0;
+    min-width:0;
+    padding:0 10px;
+    background:#313b59;
+    color:#fff;
+    border:1px solid rgba(255,255,255,.12);
+  }
+  .mini-btn:disabled{opacity:.45;cursor:not-allowed}
+  .steps{
+    display:grid;
+    grid-template-columns:repeat(6,1fr);
+    gap:7px;
+    margin-top:7px;
+  }
+  .count-btn{
+    min-width:0;
+    background:#242c49;
+    color:#fff;
+    border:1px solid rgba(255,255,255,.12);
+    font-size:clamp(16px,4.5vw,23px);
+  }
+  .count-btn.active{outline:3px solid var(--accent);background:#323b57}
+  .count-btn.done{background:#23664b;color:#eafff5}
+  .heard{
+    margin-top:6px;
+    color:var(--muted);
+    font-size:13px;
+    line-height:1.45;
+  }
+  .heard strong{color:#fff}
+  .help{
+    margin-top:5px;
+    color:#aeb9dd;
+    font-size:12px;
+    line-height:1.45;
+  }
+  .shake{animation:shake .22s linear infinite}
+  .launching .flame{opacity:1;animation:flame .1s ease-in-out infinite alternate}
+  .launching .smoke{opacity:1;animation:smoke 1.5s ease-out forwards}
+  .launching .rocket{animation:launch 3.2s cubic-bezier(.3,.01,.2,1) forwards}
+  .launched .rocket{transform:translate(-50%,-750px) scale(.35)}
+  @keyframes flame{
+    from{transform:scaleY(.82) scaleX(.9)}
+    to{transform:scaleY(1.13) scaleX(1.04)}
+  }
+  @keyframes smoke{
+    0%{transform:translate(-50%,0) scale(.4);opacity:.1}
+    35%{opacity:.88}
+    100%{transform:translate(-50%,50px) scale(2.3);opacity:0}
+  }
+  @keyframes launch{
+    0%{transform:translateX(-50%) translateY(0) scale(1)}
+    12%{transform:translateX(-50%) translateY(-8px) scale(1)}
+    22%{transform:translateX(-50%) translateY(-35px) scale(.98)}
+    100%{transform:translateX(-50%) translateY(-780px) scale(.34)}
+  }
+  @keyframes shake{
+    0%,100%{transform:translate(0,0)}
+    25%{transform:translate(2px,-1px)}
+    50%{transform:translate(-2px,1px)}
+    75%{transform:translate(1px,2px)}
+  }
+  @media (max-width:560px){
+    .scene{min-height:390px;border-radius:18px}
+    .main-btn{font-size:15px;padding:0 10px}
+    .mini-btn{font-size:14px;padding:0 8px}
+    .hud{grid-template-columns:1fr}
+    .status{display:none;
+justify-self:start;min-width:0;padding:7px 10px}
+    .status b,.status span{display:inline;font-size:12px}
+    .status span{margin-left:5px}
+    .tower{left:calc(50% + 78px);height:160px}
+    .rocket{transform:translateX(-50%) scale(.82);transform-origin:50% 100%}
+    .steps{gap:5px}
+    .count-btn{min-height:45px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
+  }
+
+  /* 時間帯で背景を切り替える */
+  .app.time-day{
+    background:
+      radial-gradient(circle at 20% 18%,rgba(255,255,255,.45) 0 1px,transparent 1.8px),
+      linear-gradient(#7cc9ff,#d9f2ff);
+  }
+  .app.time-evening{
+    background:
+      radial-gradient(circle at 72% 18%,rgba(255,255,255,.4) 0 1px,transparent 1.8px),
+      linear-gradient(#514c8d 0%,#d67871 56%,#efb56d 100%);
+  }
+  .app.time-night{
+    background:
+      radial-gradient(circle at 20% 18%,rgba(255,255,255,.85) 0 1px,transparent 1.8px),
+      radial-gradient(circle at 72% 13%,rgba(255,255,255,.8) 0 1.2px,transparent 2px),
+      radial-gradient(circle at 86% 32%,rgba(255,255,255,.7) 0 1px,transparent 1.8px),
+      radial-gradient(circle at 42% 28%,rgba(255,255,255,.7) 0 1px,transparent 1.8px),
+      linear-gradient(var(--sky1),var(--sky2));
+    background-size:180px 180px,240px 240px,210px 210px,260px 260px,auto;
+  }
+
+  .scene.time-day{
+    background:
+      linear-gradient(to bottom,transparent 0 68%,rgba(30,50,60,.06) 68%),
+      linear-gradient(to bottom,#78c9ff 0%,#bfeaff 56%,#d8d7b7 67%,#65736e 68%,#4c5b55 100%);
+  }
+  .scene.time-evening{
+    background:
+      linear-gradient(to bottom,transparent 0 68%,rgba(20,25,45,.08) 68%),
+      linear-gradient(to bottom,#55518f 0%,#bd6f78 48%,#e2a36f 67%,#4e5056 68%,#35383e 100%);
+  }
+  .scene.time-night{
+    background:
+      linear-gradient(to bottom,transparent 0 68%,rgba(12,18,25,.12) 68%),
+      linear-gradient(to bottom,#172050 0%,#26346f 56%,#423d5f 67%,#202736 68%,#252b35 100%);
+  }
+
+  .app.time-day .moon{
+    background:radial-gradient(circle at 35% 30%,#fffce2,#ffe37c 55%,#f4bd49 100%);
+    box-shadow:0 0 42px rgba(255,214,90,.5);
+    opacity:1;
+  }
+  .app.time-evening .moon{
+    background:radial-gradient(circle at 35% 30%,#ffe6ac,#ffb65c 55%,#e7774b 100%);
+    box-shadow:0 0 40px rgba(255,150,80,.35);
+    opacity:.95;
+  }
+  .app.time-night .moon{
+    background:radial-gradient(circle at 35% 30%,#fffbd0,#dfe5bb 58%,#bfc6a0 100%);
+    box-shadow:0 0 35px rgba(255,244,180,.28);
+    opacity:.92;
+  }
+
+  .app.time-day .title,
+  .app.time-day .sub{color:#14233b;text-shadow:none}
+  .app.time-evening .title,
+  .app.time-evening .sub{color:#fff}
+
+
+  .mic-indicator{
+    position:absolute;
+    top:10px;
+    right:10px;
+    z-index:30;
+    width:34px;
+    height:34px;
+    display:grid;
+    place-items:center;
+    border-radius:50%;
+    font-size:18px;
+    background:rgba(7,11,28,.42);
+    border:1px solid rgba(255,255,255,.14);
+    backdrop-filter:blur(6px);
+    transition:opacity .15s ease, transform .15s ease, background .15s ease;
+    user-select:none;
+    pointer-events:none;
+  }
+  .mic-indicator.off{
+    opacity:.42;
+    filter:grayscale(1);
+  }
+  .mic-indicator.on{
+    opacity:1;
+    filter:none;
+    background:rgba(44,130,94,.78);
+    box-shadow:0 0 0 3px rgba(110,231,168,.16);
+    transform:scale(1.04);
+  }
+  .mic-indicator.error{
+    opacity:1;
+    filter:grayscale(.2);
+    background:rgba(145,64,64,.78);
+  }
+
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <header class="hud">
+    <div>
+      <h1 class="title">🚀 ロケット カウントダウン！</h1>
+    </div>
+  </header>
+
+  <section class="scene-wrap">
+    <div class="scene" id="scene" aria-label="ロケット発射台">
+      <div class="mic-indicator off" id="micIndicator" aria-label="マイク待機中" role="status" title="マイク待機中">
+        <span aria-hidden="true">🎤</span>
+      </div>
+      <div class="moon" aria-hidden="true"></div>
+      <div class="mountains" aria-hidden="true"></div>
+      <div class="ground" aria-hidden="true"></div>
+      <div class="pad" aria-hidden="true"></div>
+      <div class="tower" aria-hidden="true"></div>
+
+      <div class="count" id="bigCount" aria-live="polite">10</div>
+
+      <div class="rocket" id="rocket" aria-hidden="true">
+        <div class="booster left"></div>
+        <div class="booster right"></div>
+        <div class="tank"></div>
+
+        <div class="orbiter">
+          <div class="tail"></div>
+          <div class="wing left"></div>
+          <div class="wing right"></div>
+          <div class="orbiter-body"></div>
+          <div class="shuttle-nose"></div>
+          <div class="cockpit"></div>
+          <div class="orbiter-stripe"></div>
+          <div class="shuttle-engine"></div>
+          <div class="shuttle-label">HAL</div>
+        </div>
+
+        <div class="flame boost-left"></div>
+        <div class="flame main"></div>
+        <div class="flame boost-right"></div>
+      </div>
+      <div class="smoke" aria-hidden="true"></div>
+
+      <div class="message" id="message" aria-live="polite">
+        マイクを押して、まず「じゅう！」と言ってみよう
+      </div>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="panel">
+      <div class="row">
+        <button class="main-btn" id="micBtn" type="button">🎤 マイクでスタート</button>
+        <button class="mini-btn" id="resetBtn" type="button">↻ もういちど</button>
+      </div>
+
+      <div class="steps" aria-label="タップでも遊べます">
+        <button class="count-btn active" type="button" data-step="10">10</button>
+        <button class="count-btn" type="button" data-step="9">9</button>
+        <button class="count-btn" type="button" data-step="8">8</button>
+        <button class="count-btn" type="button" data-step="7">7</button>
+        <button class="count-btn" type="button" data-step="6">6</button>
+        <button class="count-btn" type="button" data-step="5">5</button>
+        <button class="count-btn" type="button" data-step="4">4</button>
+        <button class="count-btn" type="button" data-step="3">3</button>
+        <button class="count-btn" type="button" data-step="2">2</button>
+        <button class="count-btn" type="button" data-step="1">1</button>
+        <button class="count-btn" type="button" data-step="launch">発射</button>
+      </div>
+
+      <div class="heard">きこえた言葉：<strong id="heardText">まだないよ</strong></div>
+      <div class="help bottom-note" id="helpText">英語で「10、9、8…1」、最後に「はっしゃ！」でロケットを飛ばそう。</div>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const app = document.getElementById('app');
+  const scene = document.getElementById('scene');
+  const micBtn = document.getElementById('micBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const micStatus = document.getElementById('micStatus');
+  const micIndicator = document.getElementById('micIndicator');
+  const heardText = document.getElementById('heardText');
+  const helpText = document.getElementById('helpText');
+  const bigCount = document.getElementById('bigCount');
+  const message = document.getElementById('message');
+  const stepButtons = [...document.querySelectorAll('.count-btn')];
+
+  const sequence = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 'launch'];
+  let index = 0;
+  let recognition = null;
+  let listening = false;
+  let launching = false;
+  let manualStop = false;
+  let acceptedThisSession = false;
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  function applyTimeTheme() {
+    const hour = new Date().getHours();
+    let theme = 'night';
+
+    if (hour >= 6 && hour < 16) {
+      theme = 'day';
+    } else if (hour >= 16 && hour < 19) {
+      theme = 'evening';
+    }
+
+    app.classList.remove('time-day', 'time-evening', 'time-night');
+    scene.classList.remove('time-day', 'time-evening', 'time-night');
+
+    app.classList.add(`time-${theme}`);
+    scene.classList.add(`time-${theme}`);
+  }
+
+  applyTimeTheme();
+
+  function setMicIndicator(state, label) {
+    if (!micIndicator) return;
+    micIndicator.classList.remove('off', 'on', 'error');
+    micIndicator.classList.add(state);
+    micIndicator.setAttribute('aria-label', label);
+    micIndicator.title = label;
+  }
+
+  function expected() {
+    return sequence[index];
+  }
+
+  function labelFor(v) {
+    return v === 'launch' ? '発射' : String(v);
+  }
+
+  function updateUI() {
+    const exp = expected();
+
+    stepButtons.forEach((btn, i) => {
+      btn.classList.toggle('done', i < index);
+      btn.classList.toggle('active', i === index && !launching);
+      btn.disabled = launching;
+    });
+
+    if (launching) return;
+
+    if (exp === 'launch') {
+      bigCount.textContent = 'GO!';
+      message.textContent = '「はっしゃ！」と言おう！';
+    } else {
+      bigCount.textContent = String(exp);
+      const kana = {10:'じゅう',9:'きゅう',8:'はち',7:'なな',6:'ろく',5:'ご',4:'よん',3:'さん',2:'に',1:'いち'}[exp];
+      message.textContent = `つぎは「${kana}！」`;
+    }
+  }
+
+  function normalizeText(text) {
+    return (text || '')
+      .toLowerCase()
+      .replace(/[！!。、，,.・\s]/g, '')
+      .replace(/伍/g, '五')
+      .replace(/肆/g, '四')
+      .replace(/参/g, '三')
+      .replace(/弐/g, '二')
+      .replace(/壱/g, '一');
+  }
+
+  const patterns = {
+    // 日本語の数字に加えて、幼児が英語カウントダウンを言ったときに
+    // 日本語音声認識が返しそうな表記・短く崩れた発音も許容する。
+    10: [
+      /10/, /ten/i, /tan/i, /tin/i, /den/i,
+      /テン/, /てん/, /十/, /じゅう/, /じゅー/
+    ],
+    9: [
+      /9/, /nine/i, /nain/i, /nan/i,
+      /ナイン/, /ないん/, /ナイ/, /九/, /きゅう/, /きゅー/
+    ],
+    8: [
+      /8/, /eight/i, /ate/i, /ait/i, /aight/i, /^a$/i,
+      /エイト/, /えいと/, /エイ/, /えい/, /八/, /はち/
+    ],
+    7: [
+      /7/, /seven/i, /seben/i, /sevan/i, /sev/i,
+      /セブン/, /セベン/, /せぶん/, /七/, /なな/, /しち/
+    ],
+    6: [
+      /6/, /six/i, /siks/i, /sick/i, /sis/i,
+      /シックス/, /シクス/, /しっくす/, /六/, /ろく/
+    ],
+    5: [
+      /5/, /five/i, /fiv/i, /fai/i,
+      /ファイブ/, /ファイ/, /ふぁいぶ/, /五/, /ご/
+    ],
+    4: [
+      /4/, /four/i, /for/i, /fo/i,
+      /フォー/, /フォ/, /ふぉー/, /四/, /よん/
+    ],
+    3: [
+      /3/, /three/i, /tree/i, /free/i, /thre/i,
+      /スリー/, /スリ/, /すりー/, /三/, /さん/
+    ],
+    2: [
+      /2/, /two/i, /too/i, /to/i, /tu/i,
+      /ツー/, /トゥー/, /つー/, /二/, /に/
+    ],
+    1: [
+      /1/, /one/i, /wan/i, /won/i, /^wun$/i,
+      /ワン/, /わん/, /一/, /いち/
+    ],
+    launch: [
+      /発射/, /はっしゃ/, /ハッシャ/, /はっしゃー/,
+      /発進/, /はっしん/, /go/i, /ゴー/, /ごー/
+    ]
+  };
+
+  function matchesStep(text, step) {
+    const t = normalizeText(text);
+    return patterns[step].some(re => re.test(t));
+  }
+
+  function extractOrderedSteps(text) {
+    const t = normalizeText(text);
+    const found = [];
+    let cursor = 0;
+
+    for (let i = index; i < sequence.length; i++) {
+      const step = sequence[i];
+      let bestPos = Infinity;
+      let bestLen = 0;
+
+      for (const re of patterns[step]) {
+        const source = re.source.replace(/\$$/, '');
+        try {
+          const rx = new RegExp(source, 'i');
+          const m = t.slice(cursor).match(rx);
+          if (m && m.index < bestPos) {
+            bestPos = m.index;
+            bestLen = m[0].length;
+          }
+        } catch (_) {}
+      }
+
+      if (bestPos !== Infinity) {
+        found.push(step);
+        cursor += bestPos + Math.max(bestLen, 1);
+      } else {
+        break;
+      }
+    }
+
+    return found;
+  }
+
+  function beep(freq=440, dur=.08, gain=.06) {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = beep.ctx || (beep.ctx = new AudioCtx());
+      if (ctx.state === 'suspended') ctx.resume();
+
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      g.gain.value = gain;
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      osc.stop(ctx.currentTime + dur);
+    } catch (_) {}
+  }
+
+  function acceptStep(step) {
+    if (launching || step !== expected()) return false;
+
+    if (step === 'launch') {
+      doLaunch();
+      return true;
+    }
+
+    beep(360 + (10 - Number(step)) * 35, .09, .055);
+    index++;
+    updateUI();
+    return true;
+  }
+
+  function processTranscript(text) {
+    heardText.textContent = text || '（聞き取れなかった）';
+    if (!text || launching) return;
+
+    const ordered = extractOrderedSteps(text);
+    if (ordered.length) {
+      ordered.forEach(step => {
+        if (step === expected()) acceptStep(step);
+      });
+      return;
+    }
+
+    const exp = expected();
+    if (matchesStep(text, exp)) {
+      acceptStep(exp);
+    } else {
+      message.textContent = exp === 'launch'
+        ? 'もう一度「はっしゃ！」と言ってみよう'
+        : `いまは「${labelFor(exp)}」だよ`;
+    }
+  }
+
+  function speakLaunchMessage() {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance('ロケット、宇宙へ出発！');
+      utterance.lang = 'ja-JP';
+      utterance.rate = 0.95;
+      utterance.pitch = 1.08;
+      utterance.volume = 1;
+      window.speechSynthesis.speak(utterance);
+    } catch (_) {}
+  }
+
+  function doLaunch() {
+    if (launching) return;
+    launching = true;
+    index = sequence.length;
+
+    stopListening(true);
+
+    bigCount.textContent = '🚀';
+    message.textContent = 'はっしゃーーー！';
+    stepButtons.forEach(btn => {
+      btn.classList.remove('active');
+      btn.classList.add('done');
+      btn.disabled = true;
+    });
+
+    scene.classList.add('launching');
+    app.classList.add('shake');
+
+    beep(120, .16, .08);
+    setTimeout(() => beep(180, .22, .075), 150);
+    setTimeout(() => beep(250, .3, .06), 340);
+
+    setTimeout(() => app.classList.remove('shake'), 1000);
+    setTimeout(() => {
+      scene.classList.remove('launching');
+      scene.classList.add('launched');
+      message.textContent = 'ロケット、宇宙へ出発！';
+      bigCount.textContent = '✨';
+      speakLaunchMessage();
+    }, 3200);
+  }
+
+  function resetGame() {
+    stopListening(true);
+    launching = false;
+    index = 0;
+    scene.classList.remove('launching', 'launched');
+    app.classList.remove('shake');
+    heardText.textContent = 'まだないよ';
+    message.textContent = 'マイクを押して、まず「じゅう！」と言ってみよう';
+    stepButtons.forEach(btn => {
+      btn.disabled = false;
+      btn.classList.remove('done', 'active');
+    });
+    updateUI();
+  }
+
+  function setupRecognition() {
+    if (!SpeechRecognition) {
+      micStatus.textContent = '非対応';
+      setMicIndicator('error', 'マイク非対応');
+      micBtn.disabled = true;
+      micBtn.textContent = '🎤 このブラウザは音声認識非対応';
+      helpText.textContent = 'マイク非対応です。数字をタップして遊べます。';
+      return;
+    }
+
+    recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 5;
+
+    recognition.onstart = () => {
+      acceptedThisSession = false;
+      listening = true;
+      micStatus.textContent = 'きいてるよ';
+      setMicIndicator('on', 'マイクで聞き取り中');
+      micBtn.classList.add('listening');
+      micBtn.textContent = '⏹ マイクを止める';
+    };
+
+    recognition.onresult = (event) => {
+      if (acceptedThisSession || launching) return;
+
+      const result = event.results[event.results.length - 1];
+      const alternatives = [];
+      for (let i = 0; i < result.length; i++) {
+        alternatives.push(result[i].transcript);
+      }
+
+      const exp = expected();
+      let chosen = alternatives[0] || '';
+
+      for (const candidate of alternatives) {
+        if (matchesStep(candidate, exp) || (result.isFinal && extractOrderedSteps(candidate).length)) {
+          chosen = candidate;
+          break;
+        }
+      }
+
+      heardText.textContent = chosen || '（聞き取り中…）';
+
+      // 最終確定を待たず、現在待っている数字が途中結果で見えた瞬間に進める。
+      if (matchesStep(chosen, exp)) {
+        acceptedThisSession = true;
+        acceptStep(exp);
+
+        // 同じ発話が次の数字として二重判定されないよう、この認識セッションを即終了。
+        try { recognition.abort(); } catch (_) {}
+        return;
+      }
+
+      // 複数の数字を一息で言ったケースは、確定結果だけ従来どおり処理する。
+      if (result.isFinal) {
+        processTranscript(chosen);
+      }
+    };
+
+    recognition.onerror = (event) => {
+      const map = {
+        'not-allowed':'マイクが許可されていません',
+        'service-not-allowed':'音声認識が許可されていません',
+        'no-speech':'声が聞こえませんでした',
+        'audio-capture':'マイクが見つかりません',
+        'network':'音声認識の通信エラー'
+      };
+      micStatus.textContent = '停止';
+      setMicIndicator('error', 'マイク停止');
+      message.textContent = map[event.error] || `音声認識エラー: ${event.error}`;
+    };
+
+    recognition.onend = () => {
+      listening = false;
+      micBtn.classList.remove('listening');
+      micBtn.textContent = '🎤 マイクでスタート';
+
+      if (!manualStop && !launching && index < sequence.length) {
+        setTimeout(() => {
+          if (!listening && !manualStop && !launching) {
+            setRecognitionLanguageForStep();
+            try { recognition.start(); } catch (_) {}
+          }
+        }, 80);
+      } else if (!launching) {
+        micStatus.textContent = '待機中';
+    setMicIndicator('off', 'マイク待機中');
+        setMicIndicator('off', 'マイク待機中');
+      }
+    };
+
+    micStatus.textContent = '待機中';
+    setMicIndicator('off', 'マイク待機中');
+  }
+
+  function setRecognitionLanguageForStep() {
+    if (!recognition) return;
+    recognition.lang = expected() === 'launch' ? 'ja-JP' : 'en-US';
+  }
+
+  function startListening() {
+    if (!recognition || launching) return;
+    manualStop = false;
+    setRecognitionLanguageForStep();
+    try {
+      recognition.start();
+    } catch (_) {}
+  }
+
+  function stopListening(manual = true) {
+    manualStop = manual;
+    if (recognition && listening) {
+      try { recognition.stop(); } catch (_) {}
+    }
+    listening = false;
+    micBtn.classList.remove('listening');
+    micBtn.textContent = '🎤 マイクでスタート';
+    if (!launching) micStatus.textContent = '待機中';
+  }
+
+  micBtn.addEventListener('click', () => {
+    if (!recognition) return;
+    if (listening) stopListening(true);
+    else startListening();
+  });
+
+  resetBtn.addEventListener('click', resetGame);
+
+  stepButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (launching) return;
+      const raw = btn.dataset.step;
+      const step = raw === 'launch' ? 'launch' : Number(raw);
+
+      if (step !== expected()) {
+        const exp = expected();
+        message.textContent = exp === 'launch'
+          ? '最後は「発射！」'
+          : `つぎは ${exp} だよ`;
+        beep(170, .08, .035);
+        return;
+      }
+
+      acceptStep(step);
+    });
+  });
+
+  setMicIndicator('off', 'マイク待機中');
+  setupRecognition();
+  updateUI();
+})();
+</script>
+</body>
+</html>
