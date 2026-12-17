@@ -423,6 +423,7 @@
   let listening = false;
   let launching = false;
   let manualStop = false;
+  let acceptedThisSession = false;
 
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -666,11 +667,12 @@
 
     recognition = new SpeechRecognition();
     recognition.lang = 'ja-JP';
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.continuous = false;
     recognition.maxAlternatives = 5;
 
     recognition.onstart = () => {
+      acceptedThisSession = false;
       listening = true;
       micStatus.textContent = 'きいてるよ';
       micBtn.classList.add('listening');
@@ -678,6 +680,8 @@
     };
 
     recognition.onresult = (event) => {
+      if (acceptedThisSession || launching) return;
+
       const result = event.results[event.results.length - 1];
       const alternatives = [];
       for (let i = 0; i < result.length; i++) {
@@ -688,13 +692,28 @@
       let chosen = alternatives[0] || '';
 
       for (const candidate of alternatives) {
-        if (matchesStep(candidate, exp) || extractOrderedSteps(candidate).length) {
+        if (matchesStep(candidate, exp) || (result.isFinal && extractOrderedSteps(candidate).length)) {
           chosen = candidate;
           break;
         }
       }
 
-      processTranscript(chosen);
+      heardText.textContent = chosen || '（聞き取り中…）';
+
+      // 最終確定を待たず、現在待っている数字が途中結果で見えた瞬間に進める。
+      if (matchesStep(chosen, exp)) {
+        acceptedThisSession = true;
+        acceptStep(exp);
+
+        // 同じ発話が次の数字として二重判定されないよう、この認識セッションを即終了。
+        try { recognition.abort(); } catch (_) {}
+        return;
+      }
+
+      // 複数の数字を一息で言ったケースは、確定結果だけ従来どおり処理する。
+      if (result.isFinal) {
+        processTranscript(chosen);
+      }
     };
 
     recognition.onerror = (event) => {
@@ -719,7 +738,7 @@
           if (!listening && !manualStop && !launching) {
             try { recognition.start(); } catch (_) {}
           }
-        }, 300);
+        }, 80);
       } else if (!launching) {
         micStatus.textContent = '待機中';
       }
