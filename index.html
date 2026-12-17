@@ -755,7 +755,7 @@ justify-self:start;min-width:0;padding:7px 10px}
     // 日本語音声認識が返しそうな表記・短く崩れた発音も許容する。
     10: [
       /10/, /十/, /じゅう/, /じゅー/, /ジュウ/, /ジュー/,
-      /テン/, /てん/, /ten/i
+      /テン/, /てん/, /ten/i, /you/i, /ユー/, /ゆー/
     ],
     9: [
       /9/, /九/, /きゅう/, /きゅー/, /キュウ/, /キュー/,
@@ -1081,7 +1081,8 @@ justify-self:start;min-width:0;padding:7px 10px}
       if (!manualStop && !launching && index < sequence.length) {
         setTimeout(() => {
           if (!listening && !manualStop && !launching) {
-            try { recognition.start(); } catch (_) {}
+            try { recognition.start(); }
+            catch (_) { setTimeout(() => { try { recognition.start(); } catch (_) {} }, 400); }
           }
         }, 80);
       } else if (!launching) {
